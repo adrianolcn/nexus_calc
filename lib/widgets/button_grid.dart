@@ -28,8 +28,13 @@ class ButtonGrid extends StatelessWidget {
         final rowGap = compact ? 6.0 : 8.0;
         final horizontalPadding = compact ? 6.0 : 10.0;
         final buttonPadding = compact ? 3.0 : 4.0;
-        final buttonHeight = ((constraints.maxHeight - (rowGap * 7)) / 8)
-            .clamp(54.0, landscape ? 76.0 : 84.0)
+        const topPadding = 10.0;
+        final bottomPadding = compact ? 8.0 : 12.0;
+        final availableHeight =
+            constraints.maxHeight - topPadding - bottomPadding - rowGap * 7;
+        // No lower bound: on short screens smaller keys beat hidden ones.
+        final buttonHeight = (availableHeight / 8)
+            .clamp(0.0, landscape ? 76.0 : 84.0)
             .toDouble();
 
         Widget row(List<Widget> children) {
@@ -42,9 +47,9 @@ class ButtonGrid extends StatelessWidget {
         return Padding(
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
-            10,
+            topPadding,
             horizontalPadding,
-            compact ? 8 : 12,
+            bottomPadding,
           ),
           child: Column(
             children: [
