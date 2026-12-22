@@ -10,6 +10,10 @@ All notable changes to NEXUS Calculator will be documented in this file.
 - Updated README and architecture docs for GitHub publication
 
 ### Fixed
+- Fixed `+/-` after a subtraction, which turned `5-3` into `53`
+- Fixed `⌫` over a function leaving a phantom open parenthesis
+- Fixed `x²`, `n!` and `%` discarding the previous result
+- Fixed reuse of results in scientific notation and kept their full precision
 - Fixed `log`, `∛`, `eˣ` and inverse trig, which always returned an error
 - Fixed DEG mode for compound arguments such as `sin(30+60)`
 - Fixed factorials above `20!` and rejected factorials of decimals
