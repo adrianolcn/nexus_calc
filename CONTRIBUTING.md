@@ -5,7 +5,7 @@ Thanks for contributing. This project is maintained as a mobile-first Flutter ap
 ## Development setup
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/nexus_calc.git
+git clone https://github.com/adrianolcn/nexus_calc.git
 cd nexus_calc
 flutter pub get
 flutter run -d android

@@ -95,7 +95,7 @@ Os detalhes da arquitetura estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md
 
 ```bash
 # 1. Clone o repositório
-git clone https://github.com/YOUR_USERNAME/nexus_calc.git
+git clone https://github.com/adrianolcn/nexus_calc.git
 cd nexus_calc
 
 # 2. Instale as dependências
