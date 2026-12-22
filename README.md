@@ -16,6 +16,7 @@
 | Categoria | Detalhes |
 |---|---|
 | **Aritmética** | `+` `−` `×` `÷` com precedência correta de operadores |
+| **Multiplicação implícita** | `2π`, `3(4+1)`, `2sin(30)` |
 | **Científica** | `sin` `cos` `tan` e inversas, `log` `ln` `exp` |
 | **Raízes e potências** | `√` `∛` `xʸ` `x²` |
 | **Constantes** | `π` e `e` |

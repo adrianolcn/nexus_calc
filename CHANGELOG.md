@@ -4,6 +4,9 @@ All notable changes to NEXUS Calculator will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Implicit multiplication: `2π`, `3(4+1)`, `2sin(30)`
+
 ### Changed
 - Refined the interface for a mobile-first Android and iOS experience
 - Improved button sizing and spacing for compact phone screens
