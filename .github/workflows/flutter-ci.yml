@@ -19,6 +19,8 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Versão fixa: novas depreciações do canal stable não devem quebrar o CI.
+          flutter-version: 3.44.9
           cache: true
 
       - name: Install dependencies
