@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:math_expressions/math_expressions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../utils/expression_evaluator.dart';
 
 enum AngleMode { deg, rad }
 
@@ -183,7 +184,7 @@ class CalculatorModel extends ChangeNotifier {
     if (_expression.isEmpty) return;
 
     try {
-      final value = _compute(_sanitise(_expression));
+      final value = _compute(_expression);
       final resultString = _format(value);
 
       _history.add(
@@ -257,7 +258,7 @@ class CalculatorModel extends ChangeNotifier {
     }
 
     try {
-      final value = _compute(_sanitise(_expression));
+      final value = _compute(_expression);
       if (!value.isNaN && !value.isInfinite) {
         _result = _format(value);
       }
@@ -266,59 +267,10 @@ class CalculatorModel extends ChangeNotifier {
     }
   }
 
-  String _sanitise(String expression) {
-    var sanitized = expression
-        .replaceAll('×', '*')
-        .replaceAll('÷', '/')
-        .replaceAll('−', '-')
-        .replaceAll('π', '(${math.pi})');
-
-    sanitized = sanitized.replaceAllMapped(
-      RegExp(r'(?<![A-Za-z0-9_])e(?![A-Za-z0-9_])'),
-      (_) => '(${math.e})',
-    );
-
-    sanitized = sanitized.replaceAllMapped(
-      RegExp(r'(\d+(?:\.\d+)?)%'),
-      (match) => '(${match[1]}/100)',
-    );
-
-    if (_angleMode == AngleMode.deg) {
-      sanitized = sanitized.replaceAllMapped(
-        RegExp(r'(?<![A-Za-z])(asin|acos|atan)\('),
-        (match) => '(180/${math.pi})*${match[1]}(',
+  double _compute(String expression) => evaluateExpression(
+        expression,
+        degrees: _angleMode == AngleMode.deg,
       );
-      sanitized = sanitized.replaceAllMapped(
-        RegExp(r'(?<![A-Za-z])(sin|cos|tan)\('),
-        (match) => '${match[1]}(${math.pi}/180*',
-      );
-    }
-
-    sanitized += ')' * _openParens;
-    return sanitized;
-  }
-
-  double _compute(String expression) {
-    var parsedExpression = expression;
-
-    if (parsedExpression.contains('!')) {
-      parsedExpression = parsedExpression.replaceAllMapped(
-        RegExp(r'(\d+)!'),
-        (match) {
-          final value = int.tryParse(match[1]!);
-          if (value == null || value < 0) {
-            throw const FormatException('Invalid factorial');
-          }
-          return _factorial(value).toString();
-        },
-      );
-    }
-
-    final parser = Parser();
-    final expressionTree = parser.parse(parsedExpression);
-    final context = ContextModel();
-    return expressionTree.evaluate(EvaluationType.REAL, context) as double;
-  }
 
   String _format(double value) {
     if (value.isInfinite) return value > 0 ? '∞' : '-∞';
@@ -358,15 +310,6 @@ class CalculatorModel extends ChangeNotifier {
   }
 
   bool _isOperator(String token) => '+-×÷*/^'.contains(token);
-
-  num _factorial(int value) {
-    if (value == 0 || value == 1) return 1;
-    num result = 1;
-    for (var i = 2; i <= value; i++) {
-      result *= i;
-    }
-    return result;
-  }
 
   Future<void> _saveHistory() async {
     final prefs = await SharedPreferences.getInstance();

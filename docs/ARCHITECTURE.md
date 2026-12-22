@@ -66,8 +66,7 @@ This is the app brain. It owns:
 
 Important responsibilities inside the model:
 
-- sanitize display tokens such as `×`, `÷`, `π`, `%`, and `e`
-- convert trig input/output correctly when the app is in degree mode
+- hand the typed expression and the angle mode to the evaluator
 - perform live evaluation while the user types
 - persist the latest history entries with `SharedPreferences`
 
@@ -125,19 +124,19 @@ Implements the draggable mobile history sheet:
 
 ## Expression pipeline
 
-Before evaluating, the model converts UI-friendly tokens into parser-friendly tokens.
+`lib/utils/expression_evaluator.dart` is a small recursive-descent parser that reads the display expression directly.
 
 Example:
 
 ```text
-Input:  sin(30)+25%
-Step 1: replace symbols → sin(30)+25/100
-Step 2: apply DEG mode → sin(pi/180*30)+25/100
-Step 3: auto-close open parentheses if needed
-Step 4: parse with math_expressions
+Input:  sin(30+60)+25%
+Step 1: normalize symbols (×, ÷, −)
+Step 2: parse by precedence; each function receives its whole argument
+Step 3: convert trig input/output when the app is in degree mode
+Step 4: treat parentheses left open as closed
 ```
 
-This pipeline is why the UI can stay pleasant while the math parser stays strict.
+Malformed input and undefined results (`sqrt(-1)`, `tan(90)` in DEG) throw a `FormatException`, which the model shows as an error.
 
 ---
 
@@ -171,8 +170,8 @@ The tests initialize mock `SharedPreferences`, which keeps the suite determinist
 ### Add a new scientific function
 
 1. Add the key to `lib/widgets/button_grid.dart`
-2. If the parser needs token cleanup, extend `_sanitise()` in `lib/models/calculator_model.dart`
-3. Add tests in `test/calculator_model_test.dart`
+2. Implement it in `_function()` in `lib/utils/expression_evaluator.dart`
+3. Add tests in `test/expression_evaluator_test.dart`
 4. Document the feature in `README.md`
 
 ### Change the visual language
@@ -187,7 +186,6 @@ The tests initialize mock `SharedPreferences`, which keeps the suite determinist
 
 | Package | Why |
 |---|---|
-| `math_expressions` | Expression parsing and evaluation |
 | `provider` | Lightweight app-wide state propagation |
 | `shared_preferences` | Persistent local history storage |
 | `google_fonts` | Technical typography for the calculator UI |

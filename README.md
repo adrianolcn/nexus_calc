@@ -178,7 +178,6 @@ Todos os tokens visuais ficam em `lib/utils/app_theme.dart`.
 ## 📦 Principais dependências
 
 ```yaml
-math_expressions: ^2.4.0      # Parsing e avaliação de expressões
 shared_preferences: ^2.2.2    # Persistência do histórico
 provider: ^6.1.1              # Gerenciamento de estado
 flutter_animate: ^4.5.0       # Pequenas animações da UI
