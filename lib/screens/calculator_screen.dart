@@ -179,29 +179,35 @@ class _NexusAppBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'NEXUS',
-                style: NexusTextStyles.btnDigit(context).copyWith(
-                  color: NexusColors.textPrimary,
-                  fontSize: layout.compact ? 15 : 16,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 3.6,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'NEXUS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NexusTextStyles.btnDigit(context).copyWith(
+                    color: NexusColors.textPrimary,
+                    fontSize: layout.compact ? 15 : 16,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 3.6,
+                  ),
                 ),
-              ),
-              Text(
-                'MOBILE SCIENTIFIC CALCULATOR',
-                style: NexusTextStyles.chip(context).copyWith(
-                  color: NexusColors.textMuted,
-                  fontSize: layout.compact ? 8 : 9,
-                  letterSpacing: 1.7,
+                Text(
+                  'MOBILE SCIENTIFIC CALCULATOR',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NexusTextStyles.chip(context).copyWith(
+                    color: NexusColors.textMuted,
+                    fontSize: layout.compact ? 8 : 9,
+                    letterSpacing: 1.7,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const Spacer(),
+          const SizedBox(width: 12),
           Container(
             decoration: BoxDecoration(
               color: NexusColors.bg1.withValues(alpha: 0.78),
