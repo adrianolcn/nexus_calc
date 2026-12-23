@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:math_expressions/math_expressions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../utils/expression_evaluator.dart';
 
 enum AngleMode { deg, rad }
 
@@ -48,6 +49,9 @@ class CalculatorModel extends ChangeNotifier {
   String _result = '0';
   String get result => _result;
 
+  /// Unrounded value behind [result], used when the result is reused.
+  double _value = 0;
+
   bool _hasError = false;
   bool get hasError => _hasError;
 
@@ -72,10 +76,13 @@ class CalculatorModel extends ChangeNotifier {
   String get parenButtonLabel => _openParens > 0 ? ')' : '(';
 
   void appendToken(String token) {
-    if (_resultFresh && _isOperator(token)) {
-      _expression = _result + token;
+    if (_resultFresh && _continuesResult(token)) {
+      final value = _toToken(_value);
+      // -3 followed by ^2 means (-3)^2, not -(3^2).
+      final needsParens = _bindsTighterThanSign(token) && value.startsWith('-');
+      _expression = (needsParens ? '($value)' : value) + token;
       _resultFresh = false;
-    } else if (_resultFresh && !_isOperator(token)) {
+    } else if (_resultFresh) {
       _expression = token;
       _resultFresh = false;
     } else {
@@ -110,26 +117,22 @@ class CalculatorModel extends ChangeNotifier {
     }
 
     if (_resultFresh) {
-      _expression =
-          _result.startsWith('-') ? _result.substring(1) : '-$_result';
+      _expression = _toToken(-_value);
       _resultFresh = false;
       _evaluateLive();
       notifyListeners();
       return;
     }
 
-    final lastNumberMatch = RegExp(r'(-?\d*\.?\d+)$').firstMatch(_expression);
-    if (lastNumberMatch != null) {
-      final token = lastNumberMatch.group(0)!;
-      final replacement =
-          token.startsWith('-') ? token.substring(1) : '-$token';
-      _expression = _expression.replaceRange(
-        lastNumberMatch.start,
-        lastNumberMatch.end,
-        replacement,
-      );
-    } else if (_isOperator(_expression[_expression.length - 1])) {
-      _expression += '-';
+    final lastNumber = RegExp(r'(\d+\.?\d*|\.\d+)$').firstMatch(_expression);
+    final signPosition = lastNumber?.start ?? _expression.length;
+
+    if (_hasUnaryMinusBefore(signPosition)) {
+      _expression = _expression.replaceRange(signPosition - 1, signPosition, '');
+    } else if (lastNumber != null ||
+        _isOperator(_expression[_expression.length - 1]) ||
+        _expression.endsWith('(')) {
+      _expression = _expression.replaceRange(signPosition, signPosition, '-');
     } else {
       _expression = '-($_expression)';
     }
@@ -158,13 +161,11 @@ class CalculatorModel extends ChangeNotifier {
         _expression.length - functionMatch.group(0)!.length,
       );
     } else {
-      final last = _expression[_expression.length - 1];
-      if (last == '(') _openParens = math.max(0, _openParens - 1);
-      if (last == ')') _openParens++;
       _expression = _expression.substring(0, _expression.length - 1);
     }
 
     _hasError = false;
+    _openParens = _countOpenParens(_expression);
     _evaluateLive();
     notifyListeners();
   }
@@ -172,6 +173,7 @@ class CalculatorModel extends ChangeNotifier {
   void clear() {
     _expression = '';
     _result = '0';
+    _value = 0;
     _hasError = false;
     _resultFresh = false;
     _secondMode = false;
@@ -183,7 +185,7 @@ class CalculatorModel extends ChangeNotifier {
     if (_expression.isEmpty) return;
 
     try {
-      final value = _compute(_sanitise(_expression));
+      final value = _compute(_expression);
       final resultString = _format(value);
 
       _history.add(
@@ -196,9 +198,11 @@ class CalculatorModel extends ChangeNotifier {
       _saveHistory();
 
       _result = resultString;
+      _value = value;
       _hasError = false;
-      _resultFresh = true;
-      _openParens = 0;
+      // There is nothing to continue from ∞, so keep editing the expression.
+      _resultFresh = value.isFinite;
+      _openParens = _resultFresh ? 0 : _countOpenParens(_expression);
       notifyListeners();
     } catch (_) {
       _result = 'Error';
@@ -213,20 +217,18 @@ class CalculatorModel extends ChangeNotifier {
   }
 
   void memoryStore() {
-    final value = double.tryParse(_result);
-    if (value == null) return;
-    _memory = value;
+    if (!_hasUsableResult) return;
+    _memory = _value;
     notifyListeners();
   }
 
   void memoryRecall() {
-    appendToken(_format(_memory));
+    appendToken(_toToken(_memory));
   }
 
   void memoryAdd() {
-    final value = double.tryParse(_result);
-    if (value == null) return;
-    _memory += value;
+    if (!_hasUsableResult) return;
+    _memory += _value;
     notifyListeners();
   }
 
@@ -243,82 +245,35 @@ class CalculatorModel extends ChangeNotifier {
 
   void recallHistory(HistoryEntry entry) {
     _expression = entry.expression;
-    _result = entry.result;
     _hasError = false;
     _resultFresh = false;
     _openParens = _countOpenParens(_expression);
+    _evaluateLive();
     notifyListeners();
   }
 
   void _evaluateLive() {
     if (_expression.isEmpty) {
       _result = '0';
+      _value = 0;
       return;
     }
 
     try {
-      final value = _compute(_sanitise(_expression));
-      if (!value.isNaN && !value.isInfinite) {
+      final value = _compute(_expression);
+      if (value.isFinite) {
         _result = _format(value);
+        _value = value;
       }
     } catch (_) {
       // Mid-typing failures are expected.
     }
   }
 
-  String _sanitise(String expression) {
-    var sanitized = expression
-        .replaceAll('×', '*')
-        .replaceAll('÷', '/')
-        .replaceAll('−', '-')
-        .replaceAll('π', '(${math.pi})');
-
-    sanitized = sanitized.replaceAllMapped(
-      RegExp(r'(?<![A-Za-z0-9_])e(?![A-Za-z0-9_])'),
-      (_) => '(${math.e})',
-    );
-
-    sanitized = sanitized.replaceAllMapped(
-      RegExp(r'(\d+(?:\.\d+)?)%'),
-      (match) => '(${match[1]}/100)',
-    );
-
-    if (_angleMode == AngleMode.deg) {
-      sanitized = sanitized.replaceAllMapped(
-        RegExp(r'(?<![A-Za-z])(asin|acos|atan)\('),
-        (match) => '(180/${math.pi})*${match[1]}(',
+  double _compute(String expression) => evaluateExpression(
+        expression,
+        degrees: _angleMode == AngleMode.deg,
       );
-      sanitized = sanitized.replaceAllMapped(
-        RegExp(r'(?<![A-Za-z])(sin|cos|tan)\('),
-        (match) => '${match[1]}(${math.pi}/180*',
-      );
-    }
-
-    sanitized += ')' * _openParens;
-    return sanitized;
-  }
-
-  double _compute(String expression) {
-    var parsedExpression = expression;
-
-    if (parsedExpression.contains('!')) {
-      parsedExpression = parsedExpression.replaceAllMapped(
-        RegExp(r'(\d+)!'),
-        (match) {
-          final value = int.tryParse(match[1]!);
-          if (value == null || value < 0) {
-            throw const FormatException('Invalid factorial');
-          }
-          return _factorial(value).toString();
-        },
-      );
-    }
-
-    final parser = Parser();
-    final expressionTree = parser.parse(parsedExpression);
-    final context = ContextModel();
-    return expressionTree.evaluate(EvaluationType.REAL, context) as double;
-  }
 
   String _format(double value) {
     if (value.isInfinite) return value > 0 ? '∞' : '-∞';
@@ -328,7 +283,7 @@ class CalculatorModel extends ChangeNotifier {
     if (abs != 0 && (abs >= 1e10 || abs < 1e-6)) {
       return value
           .toStringAsExponential(6)
-          .replaceAll(RegExp(r'0+e'), 'e');
+          .replaceAll(RegExp(r'\.?0+e'), 'e');
     }
 
     final fixed = value.toStringAsFixed(10);
@@ -340,6 +295,18 @@ class CalculatorModel extends ChangeNotifier {
 
     return fixed;
   }
+
+  /// Writes [value] as text the evaluator reads back. The `1.5e+12` notation is
+  /// only for display: in an expression, `e` is Euler's number.
+  String _toToken(double value) {
+    final formatted = _format(value);
+    if (!formatted.contains('e')) return formatted;
+
+    final parts = value.toStringAsExponential().split('e');
+    return '(${parts[0]}×10^${int.parse(parts[1])})';
+  }
+
+  bool get _hasUsableResult => !_hasError && _result != '∞' && _result != '-∞';
 
   void _updateParenDepthFromToken(String token) {
     for (final character in token.split('')) {
@@ -357,16 +324,21 @@ class CalculatorModel extends ChangeNotifier {
     return depth;
   }
 
-  bool _isOperator(String token) => '+-×÷*/^'.contains(token);
-
-  num _factorial(int value) {
-    if (value == 0 || value == 1) return 1;
-    num result = 1;
-    for (var i = 2; i <= value; i++) {
-      result *= i;
-    }
-    return result;
+  /// Whether the character before [position] is a sign rather than a subtraction.
+  bool _hasUnaryMinusBefore(int position) {
+    if (position == 0 || _expression[position - 1] != '-') return false;
+    if (position == 1) return true;
+    final previous = _expression[position - 2];
+    return previous == '(' || _isOperator(previous);
   }
+
+  bool _continuesResult(String token) =>
+      _isOperator(token) || _bindsTighterThanSign(token);
+
+  bool _bindsTighterThanSign(String token) =>
+      token.startsWith('^') || token == '!' || token == '%';
+
+  bool _isOperator(String token) => '+-×÷*/^'.contains(token);
 
   Future<void> _saveHistory() async {
     final prefs = await SharedPreferences.getInstance();

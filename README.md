@@ -16,6 +16,7 @@
 | Categoria | Detalhes |
 |---|---|
 | **Aritmética** | `+` `−` `×` `÷` com precedência correta de operadores |
+| **Multiplicação implícita** | `2π`, `3(4+1)`, `2sin(30)` |
 | **Científica** | `sin` `cos` `tan` e inversas, `log` `ln` `exp` |
 | **Raízes e potências** | `√` `∛` `xʸ` `x²` |
 | **Constantes** | `π` e `e` |
@@ -178,7 +179,6 @@ Todos os tokens visuais ficam em `lib/utils/app_theme.dart`.
 ## 📦 Principais dependências
 
 ```yaml
-math_expressions: ^2.4.0      # Parsing e avaliação de expressões
 shared_preferences: ^2.2.2    # Persistência do histórico
 provider: ^6.1.1              # Gerenciamento de estado
 flutter_animate: ^4.5.0       # Pequenas animações da UI

@@ -18,7 +18,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const NexusApp());
-    await tester.pump();
+    // Let the entry animations finish, or their timers outlive the test.
+    await tester.pumpAndSettle();
 
     expect(find.byType(NexusApp), findsOneWidget);
     expect(find.byType(CalculatorScreen), findsOneWidget);
@@ -34,7 +35,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const NexusApp());
-    await tester.pump();
+    // Let the entry animations finish, or their timers outlive the test.
+    await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.history_rounded), findsOneWidget);
     expect(tester.takeException(), isNull);
