@@ -3,7 +3,9 @@ import 'dart:math' as math;
 /// Evaluates the expressions typed in the calculator.
 ///
 /// Precedence, from lowest to highest: `+ −`, `× ÷`, unary sign, `^`
-/// (right-associative) and the postfix operators `!` and `%`. Parentheses left
+/// (right-associative) and the postfix operators `!` and `%`. Values written side
+/// by side are multiplied with the precedence of `×`: `2π`, `3(4+1)`, `2sin(30)`,
+/// and `1÷2π` is `(1÷2)×π`. Parentheses left
 /// open at the end of the input are treated as closed, so partially typed
 /// expressions can feed the live result.
 ///
@@ -26,7 +28,12 @@ class _Evaluator {
   _Evaluator(this._source, {required this.degrees});
 
   static final _number = RegExp(r'\d+(\.\d*)?|\.\d+');
-  static final _identifier = RegExp(r'[a-z]+');
+  // `e` comes last so that `exp(` is not read as `e` times something.
+  static final _identifier = RegExp(
+    'asin|acos|atan|sin|cos|tan|sqrt|cbrt|abs|exp|log|ln|e',
+  );
+  // A number right after another one is a typo such as `1.2.3`, not a product.
+  static final _valueStart = RegExp(r'[(πa-z]|(?<![\d.])[\d.]');
 
   final String _source;
   final bool degrees;
@@ -75,6 +82,8 @@ class _Evaluator {
         value *= _signed();
       } else if (_take('/')) {
         value /= _signed();
+      } else if (_valueStart.matchAsPrefix(_source, _position) != null) {
+        value *= _power();
       } else {
         return value;
       }
